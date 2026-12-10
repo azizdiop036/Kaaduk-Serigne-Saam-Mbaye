@@ -1,0 +1,62 @@
+# Compilation iOS en ligne (pas de Mac) : Codemagic compile l'app,
+# la signe et l'envoie sur TestFlight. Lancement manuel depuis
+# codemagic.io (« Start new build » → workflow « iOS → TestFlight »).
+#
+# À configurer une fois dans Codemagic avant le premier lancement :
+# - Intégration App Store Connect (Team settings → Integrations →
+#   Developer Portal) avec une clé API créée dans App Store Connect
+#   (Utilisateurs et accès → Intégrations). Nom à lui donner : exactement
+#   celui indiqué sous `integrations` ci-dessous.
+# - Groupe de variables d'environnement « supabase » (Environment
+#   variables), toutes deux cochées « Secret » :
+#     SUPABASE_URL       même valeur que dans app.env
+#     SUPABASE_ANON_KEY  même valeur que dans app.env
+#   app.env n'est pas sur GitHub (.gitignore) : il est recréé à partir
+#   de ces variables avant chaque compilation.
+workflows:
+  ios-testflight:
+    name: iOS → TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: Kaaduk App Store
+    environment:
+      # Même version que sur le PC de développement.
+      flutter: 3.47.2
+      xcode: latest
+      cocoapods: default
+      groups:
+        - supabase
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.kaaduk.serignesaammbaye
+    scripts:
+      - name: Créer app.env
+        script: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "Variables SUPABASE_URL / SUPABASE_ANON_KEY manquantes (groupe « supabase »)."
+            exit 1
+          fi
+          printf 'SUPABASE_URL=%s\nSUPABASE_ANON_KEY=%s\n' \
+            "$SUPABASE_URL" "$SUPABASE_ANON_KEY" > app.env
+      - name: Dépendances Flutter
+        script: flutter pub get
+      - name: Dépendances iOS (CocoaPods)
+        script: cd ios && pod install --repo-update
+      - name: Signature
+        script: xcode-project use-profiles
+      - name: Compiler l'IPA
+        # Version (0.1.0) lue dans pubspec.yaml ; le numéro de build
+        # Codemagic augmente à chaque lancement, comme l'exige TestFlight.
+        script: |
+          flutter build ipa --release \
+            --build-number=$BUILD_NUMBER \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+      - $HOME/Library/Developer/Xcode/DerivedData/**/Build/**/*.dSYM
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true

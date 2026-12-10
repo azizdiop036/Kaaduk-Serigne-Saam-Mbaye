@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  audio_service looks up its notification action icons by name at runtime
+  (getResources().getIdentifier), so release-build resource shrinking sees
+  them as unused and replaces them with empty placeholders: the media
+  notification's pause/previous/next buttons still worked but drew nothing
+  (build/app/outputs/mapping/release/resources.txt listed every
+  audio_service_* drawable as "not reachable"). Keep them explicitly.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/audio_service_*" />

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kaddug Seriñ Saam Mbay</title>
+<meta name="description" content="Écoutez les enseignements de Seriñ Saam Mbay.">
+<meta property="og:title" content="Kaddug Seriñ Saam Mbay">
+<meta property="og:description" content="Écoutez cet enseignement dans l’application.">
+<meta property="og:image" content="https://kaddugserignesaam.com/icons/Icon-512.png">
+<link rel="icon" type="image/png" href="/favicon.png">
+<!--
+  Landing page of shared audio links (/audio/<id>), served through a rewrite
+  in _redirects. When the app is installed, Android App Links open it before
+  this page loads. Otherwise Android is sent to the app or the Play Store,
+  and other devices can listen here.
+-->
+<style>
+  :root { color-scheme: light dark; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+    box-sizing: border-box;
+    background: #FAF6EE;
+    color: #1a1a1a;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.5;
+  }
+  main { width: 100%; max-width: 420px; text-align: center; }
+  img.logo { width: 96px; height: 96px; border-radius: 50%; }
+  h1 { font-size: 1.25rem; color: #163C2C; margin: 16px 0 4px; }
+  p { margin: 0 0 20px; color: #555; }
+  audio { width: 100%; margin-bottom: 20px; }
+  a.button {
+    display: block;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    border-radius: 12px;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  a.primary { background: #163C2C; color: #fff; }
+  a.secondary { border: 1px solid #C9A24B; color: #163C2C; }
+  [hidden] { display: none !important; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #0C1F17; color: #f0f0f0; }
+    h1 { color: #2EE6A6; }
+    p { color: #bbb; }
+    a.primary { background: #2EE6A6; color: #0C1F17; }
+    a.secondary { color: #f0f0f0; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <img class="logo" src="/icons/Icon-192.png" alt="">
+  <h1 id="title">Kaddug Seriñ Saam Mbay</h1>
+  <p id="subtitle">Ouverture de l’enseignement…</p>
+  <audio id="player" controls preload="none" hidden></audio>
+  <a id="open-app" class="button primary" hidden>Ouvrir dans l’application</a>
+  <a id="site" class="button secondary" href="/">Voir tous les enseignements sur le site</a>
+  <a id="store" class="button secondary"
+     href="https://play.google.com/store/apps/details?id=com.kaaduk.serignesaammbaye">Télécharger l’application</a>
+</main>
+<script>
+  (function () {
+    var PACKAGE = 'com.kaaduk.serignesaammbaye';
+    var STORE_URL = 'https://play.google.com/store/apps/details?id=' + PACKAGE;
+    var id = location.pathname.split('/').filter(Boolean)[1] || '';
+    var isAndroid = /Android/i.test(navigator.userAgent);
+    var subtitle = document.getElementById('subtitle');
+    // Without the app, the website is the main way to browse teachings.
+    if (!isAndroid) document.getElementById('site').className = 'button primary';
+
+    if (isAndroid && id) {
+      // Opens the app when installed, the Play Store otherwise.
+      var intentUrl = 'intent://' + location.host + '/audio/' + encodeURIComponent(id) +
+        '#Intent;scheme=https;package=' + PACKAGE +
+        ';S.browser_fallback_url=' + encodeURIComponent(STORE_URL) + ';end';
+      var openApp = document.getElementById('open-app');
+      openApp.href = intentUrl;
+      openApp.hidden = false;
+      location.href = intentUrl;
+    }
+
+    // Shows the title and a player, read with the app's public Supabase key.
+    fetch('/assets/app.env')
+      .then(function (r) { return r.text(); })
+      .then(function (text) {
+        var env = {};
+        text.split('\n').forEach(function (line) {
+          var i = line.indexOf('=');
+          if (i > 0) env[line.slice(0, i).trim()] = line.slice(i + 1).trim();
+        });
+        var url = env.SUPABASE_URL + '/rest/v1/audios?select=title,audio_url' +
+          '&status=eq.published&id=eq.' + encodeURIComponent(id);
+        return fetch(url, {
+          headers: {
+            apikey: env.SUPABASE_ANON_KEY,
+            Authorization: 'Bearer ' + env.SUPABASE_ANON_KEY
+          }
+        });
+      })
+      .then(function (r) { return r.json(); })
+      .then(function (rows) {
+        var audio = rows && rows[0];
+        if (!audio) {
+          subtitle.textContent = 'Cet audio n’est plus disponible.';
+          return;
+        }
+        document.title = audio.title + ' · Kaddug Seriñ Saam Mbay';
+        document.getElementById('title').textContent = audio.title;
+        subtitle.textContent = isAndroid
+          ? 'Écoutez-le dans l’application Kaddug Seriñ Saam Mbay.'
+          : 'Écoutez-le ici, ou dans l’application sur Android.';
+        if (!isAndroid) {
+          var player = document.getElementById('player');
+          player.src = audio.audio_url;
+          player.hidden = false;
+        }
+      })
+      .catch(function () {
+        subtitle.textContent = 'Écoutez les enseignements dans l’application.';
+      });
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.kaaduk.serignesaammbaye",
+      "sha256_cert_fingerprints": [
+        "4B:30:F5:54:1B:F7:93:55:2D:24:48:E5:92:AA:AC:68:AB:B5:90:24:2C:90:E4:A4:BB:3F:39:8C:EA:2E:EA:B6"
+      ]
+    }
+  }
+]

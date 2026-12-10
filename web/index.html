@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <!--
+    If you are serving your web app in a path other than the root, change the
+    href value below to reflect the base path you are serving from.
+
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Enseignements audio de Seriñ Saam Mbay, Coran, Xassida et Kourouss.">
+  <meta name="theme-color" content="#163C2C">
+
+  <!-- Installable app (PWA) + iPhone "Sur l'écran d'accueil" -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Kaddug SSM">
+  <!-- iOS fills transparency with black: this one is square on a cream
+       background, 180×180 as iOS expects. -->
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>Kaddug Seriñ Saam Mbay</title>
+  <link rel="manifest" href="manifest.json">
+
+  <style>
+    #install-banner {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: calc(12px + env(safe-area-inset-bottom));
+      z-index: 1000;
+      display: none;
+      align-items: center;
+      gap: 12px;
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 12px 12px 12px 14px;
+      border-radius: 16px;
+      background: #163C2C;
+      color: #fff;
+      font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+    }
+    #install-banner.visible { display: flex; }
+    #install-banner img { width: 40px; height: 40px; border-radius: 10px; flex: none; }
+    #install-banner .text { flex: 1; }
+    #install-banner strong { display: block; font-size: 15px; }
+    #install-banner svg { width: 16px; height: 16px; vertical-align: -3px; fill: #C9A24B; }
+    #install-banner button {
+      flex: none;
+      border: 0;
+      cursor: pointer;
+      font: inherit;
+    }
+    #install-action {
+      padding: 8px 14px;
+      border-radius: 20px;
+      background: #C9A24B;
+      color: #163C2C;
+      font-weight: 700;
+    }
+    #install-close {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      font-size: 18px;
+      line-height: 32px;
+    }
+  </style>
+</head>
+<body>
+  <div id="install-banner" role="dialog" aria-label="Installer l'application">
+    <img src="icons/apple-touch-icon.png" alt="">
+    <div class="text">
+      <strong>Installer l'application</strong>
+      <span id="install-hint">Accès direct depuis votre écran d'accueil.</span>
+    </div>
+    <button id="install-action" type="button" hidden>Installer</button>
+    <button id="install-close" type="button" aria-label="Fermer">×</button>
+  </div>
+
+  <script>
+    (function () {
+      var DISMISS_KEY = 'installBannerDismissedAt';
+      var DISMISS_DAYS = 14;
+      var banner = document.getElementById('install-banner');
+      var hint = document.getElementById('install-hint');
+      var action = document.getElementById('install-action');
+
+      var standalone = window.matchMedia('(display-mode: standalone)').matches ||
+        window.navigator.standalone === true;
+      if (standalone) return; // already installed
+
+      function recentlyDismissed() {
+        try {
+          var at = Number(localStorage.getItem(DISMISS_KEY) || 0);
+          return Date.now() - at < DISMISS_DAYS * 24 * 3600 * 1000;
+        } catch (e) { return false; }
+      }
+      if (recentlyDismissed()) return;
+
+      function show() { banner.classList.add('visible'); }
+      function hide() { banner.classList.remove('visible'); }
+
+      document.getElementById('install-close').addEventListener('click', function () {
+        hide();
+        try { localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch (e) {}
+      });
+
+      // iPhone / iPad Safari: no install prompt exists, explain the steps.
+      var ua = window.navigator.userAgent;
+      var isIOS = /iPad|iPhone|iPod/.test(ua) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      if (isIOS) {
+        hint.innerHTML = 'Touchez <svg viewBox="0 0 24 24" aria-label="Partager">' +
+          '<path d="M12 2l4 4h-3v9h-2V6H8l4-4zM5 10h3v2H6v8h12v-8h-2v-2h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V11a1 1 0 0 1 1-1z"/>' +
+          '</svg> Partager, puis « Sur l’écran d’accueil ».';
+        setTimeout(show, 2500);
+        return;
+      }
+
+      // Android / desktop Chrome & Edge: real install prompt.
+      var deferred = null;
+      window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        deferred = e;
+        action.hidden = false;
+        setTimeout(show, 2500);
+      });
+      action.addEventListener('click', function () {
+        if (!deferred) return;
+        hide();
+        deferred.prompt();
+        deferred.userChoice.finally(function () { deferred = null; });
+      });
+      window.addEventListener('appinstalled', hide);
+    })();
+  </script>
+
+  <!--
+    You can customize the "flutter_bootstrap.js" script.
+    This is useful to provide a custom configuration to the Flutter loader
+    or to give the user feedback during the initialization process.
+
+    For more details:
+    * https://docs.flutter.dev/platform-integration/web/initialization
+  -->
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
